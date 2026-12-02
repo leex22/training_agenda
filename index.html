@@ -165,7 +165,7 @@
   body:not(.carregando) .estado-carga { display: none; }
   body.carregando .filters, body.carregando .section, body.carregando .foot, body.carregando .big, body.carregando .next { display: none; }
   .btn-base { font-size: 14px; font-weight: 700; color: #fff; background: transparent; border: 2px solid rgba(255,255,255,.4); border-radius: 999px; padding: 9px 18px; cursor: pointer; }
-  .top > .top-acoes { position: absolute; top: clamp(18px, 2.4vw, 28px); right: clamp(20px, 3vw, 36px); display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+  .top > .top-acoes { position: absolute; z-index: 5; top: clamp(18px, 2.4vw, 28px); right: clamp(20px, 3vw, 36px); display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
   a.btn-base { text-decoration: none; display: inline-block; }
   @media (max-width: 760px) { .top > .top-acoes { position: static; order: -1; width: 100%; justify-content: flex-start; } }
   .btn-base:hover { background: var(--gold); border-color: var(--gold); color: var(--ink); }
