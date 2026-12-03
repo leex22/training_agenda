@@ -347,6 +347,10 @@ const DIAS = ["domingo","segunda","terça","quarta","quinta","sexta","sábado"];
 const ARQ_AGENDA = "agenda.csv", ARQ_ESTADOS = "estados.csv";
 const ORDEM_ST = ["conf", "nconf", "sem"];
 const ST_ROT = { conf: "Confirmado", nconf: "Não confirmado", sem: "Sem status" };
+/* Correções conhecidas da base: valem mesmo que o CSV traga outro valor.
+   Quando a base for corrigida na planilha, a correção deixa de ter efeito e o aviso some sozinho.
+   Formato: código BR → { int: chave da intervenção }  (calc, trauma, pl, desc, cresca, decola, alcance, yes, germe) */
+const CORRECOES = { BR0125: { int: "yes" } };
 const NOMES_PF = { "Fabricio Abreu Gabriel": "Fabrício Abreu Gabriel", "Pauliane Brandao": "Pauliane Brandão" };
 
 let REG = [], CODIGOS = new Set(), TODAS = [], ATUALIZADO = "";
@@ -420,12 +424,14 @@ let UF_MAP = new Map();
 
 // Transforma as linhas do CSV em registros da agenda e aponta problemas nos dados
 function montar(linhas) {
-  const problemas = { semEstado: [], intDesconhecida: [], dataInvalida: [], duplicada: [] };
+  const problemas = { semEstado: [], intDesconhecida: [], dataInvalida: [], duplicada: [], corrigidas: [] };
   const vistos = new Set(), reg = [];
   linhas.forEach(l => {
     const cod = col(l, "id da igreja").toUpperCase();
     if (!cod) return;
-    const int = chaveIntervencao(col(l, "intervencao"));
+    const intBase = chaveIntervencao(col(l, "intervencao")), corr = CORRECOES[cod];
+    const int = (corr && corr.int) || intBase;
+    if (corr && corr.int && intBase !== corr.int) problemas.corrigidas.push(`${cod}: na base está como ${intBase ? INTERVENCOES[intBase].nome : "intervenção desconhecida"}, aparece aqui como ${INTERVENCOES[corr.int].nome}`);
     if (!int) { problemas.intDesconhecida.push(`${cod} (${col(l, "intervencao") || "vazio"})`); return; }
     if (vistos.has(cod)) { problemas.duplicada.push(cod); return; }
     vistos.add(cod);
@@ -449,6 +455,7 @@ function mensagensProblemas(p) {
   if (p.intDesconhecida.length) msgs.push(`<b>Intervenção não reconhecida (linha ignorada):</b> ${esc(p.intDesconhecida.join(", "))}.`);
   if (p.dataInvalida.length) msgs.push(`<b>Data inválida (tratada como sem data):</b> ${esc(p.dataInvalida.join(", "))}.`);
   if (p.duplicada.length) msgs.push(`<b>Código repetido (só a primeira linha vale):</b> ${esc(p.duplicada.join(", "))}.`);
+  if (p.corrigidas.length) msgs.push(`<b>Correção aplicada por esta página:</b> ${esc(p.corrigidas.join("; "))}. Corrija também na planilha.`);
   return msgs;
 }
 function aplicar(reg, problemas, modificado) {
@@ -459,7 +466,8 @@ function aplicar(reg, problemas, modificado) {
   ATUALIZADO = mod && !isNaN(mod) ? mod.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "";
   const msgs = mensagensProblemas(problemas);
   $("avisoDados").hidden = !msgs.length;
-  $("avisoDados").innerHTML = msgs.length ? `<b>Confira o arquivo de dados</b><br>` + msgs.join("<br>") : "";
+  const temProblema = problemas.semEstado.length || problemas.intDesconhecida.length || problemas.dataInvalida.length || problemas.duplicada.length;
+  $("avisoDados").innerHTML = msgs.length ? `<b>${temProblema ? "Confira o arquivo de dados" : "Informação sobre os dados"}</b><br>` + msgs.join("<br>") : "";
 }
 
 async function carregar() {
