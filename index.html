@@ -40,6 +40,13 @@
   .big b { font-size: clamp(100px, 12vw, 170px); font-weight: 900; line-height: .85; letter-spacing: -6px; color: var(--gold); }
   .big div { font-size: 22px; color: #C9D4EC; margin-top: 10px; }
   .big .faixa { font-size: 17px; color: #9FB2D9; margin-top: 4px; }
+  @media (min-width: 761px) { .top { padding-top: clamp(72px, 7vw, 92px); } }
+  .big .prog { margin: 16px 0 0 auto; width: min(100%, 340px); font-size: 15px; margin-top: 16px; }
+  .big .prog .prog-bar { height: 10px; border-radius: 999px; background: rgba(255,255,255,.18); overflow: hidden; margin: 0; font-size: 0; }
+  .big .prog .prog-bar i { display: block; height: 100%; border-radius: 999px; background: var(--gold); }
+  .big .prog .prog-txt { margin-top: 8px; font-size: 15px; line-height: 1.45; color: #C9D4EC; }
+  .big .prog .prog-txt b { font-size: 15px; font-weight: 800; color: #fff; letter-spacing: 0; line-height: 1.45; }
+  .leg span small.conf { margin-top: 1px; }
 
   /* Filtros */
   .filters { margin-top: 26px; background: #fff; border-radius: 22px; padding: 20px 24px; box-shadow: 0 1px 0 var(--line);
@@ -249,7 +256,8 @@
       <div class="sub">Datas por intervenção, treinador(a) e facilitador</div>
       <div class="next" id="next"><div class="cal"><b id="nxD">–</b><i id="nxM"></i></div><div class="txt"><small id="nxLbl">Próximo treinamento</small><span id="nxTxt">–</span></div></div>
     </div>
-    <div class="big"><b id="total">0</b><div id="totalLbl">treinamentos</div><div class="faixa" id="faixa"></div></div>
+    <div class="big"><b id="total">0</b><div id="totalLbl">treinamentos</div><div class="faixa" id="faixa"></div>
+      <div class="prog" id="prog" role="img" hidden><div class="prog-bar"><i id="progFill"></i></div><div class="prog-txt" id="progTxt"></div></div></div>
   </header>
 
   <div class="estado-carga" id="carga" role="status">Carregando a agenda…</div>
@@ -749,6 +757,13 @@ function chipsPorFacilitador(rows, I) {
   }).join("");
 }
 
+// Porcentagem de FCPs confirmadas. 100% só quando todas estão confirmadas; o que não é "Confirmado" conta como a confirmar.
+function pctConf(conf, tot) {
+  if (!tot) return 0;
+  if (conf === tot) return 100;
+  return Math.max(conf ? 1 : 0, Math.min(99, Math.round(conf / tot * 100)));
+}
+
 function render() {
   preencher("int", "Todas", r => [r.int], v => INTERVENCOES[v].nome);
   preencher("tr", "Todos", r => r.pessoas);
@@ -769,6 +784,11 @@ function render() {
   $("total").textContent = ss.length;
   $("totalLbl").textContent = `${plural(ss.length, "treinamento", "treinamentos")}, ${fcpsComData} ${plural(fcpsComData, "FCP", "FCPs")}`;
   $("faixa").textContent = datas.length ? (datas.length === 1 ? `em ${fmtCurta(datas[0])}` : `de ${fmtCurta(datas[0])} a ${fmtCurta(datas.at(-1))} de ${dt(datas.at(-1)).getFullYear()}`) : "nenhuma data definida";
+  const confTot = rows.filter(r => r.st === "conf").length, pc = pctConf(confTot, rows.length);
+  $("prog").hidden = !rows.length;
+  $("progFill").style.width = pc + "%";
+  $("prog").setAttribute("aria-label", `${pc}% das FCPs confirmadas`);
+  $("progTxt").innerHTML = `<b>${pc}% confirmadas</b> · ${confTot} de ${rows.length} ${plural(rows.length, "FCP", "FCPs")}<br>${rows.length - confTot} a confirmar`;
   const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
   const prox = ss.find(s => dt(s.data) >= hoje) || ss.at(-1);
   $("next").hidden = !prox;
@@ -785,7 +805,8 @@ function render() {
   $("legend").innerHTML = ints.map(i => {
     const I = INTERVENCOES[i], n = ss.filter(s => s.int === i).length, f = rows.filter(r => r.int === i).length;
     const sd = rows.filter(r => r.int === i && !r.data).length;
-    return `<button class="leg" data-int="${i}"><i style="background:${I.c}"></i><span>${esc(I.nome)}<small>${f} ${plural(f, "FCP", "FCPs")}${sd ? `, ${sd} sem data` : ""}</small></span><b style="color:${I.c}">${n}</b></button>`;
+    const pcI = pctConf(rows.filter(r => r.int === i && r.st === "conf").length, f);
+    return `<button class="leg" data-int="${i}"><i style="background:${I.c}"></i><span>${esc(I.nome)}<small>${f} ${plural(f, "FCP", "FCPs")}${sd ? `, ${sd} sem data` : ""}</small><small class="conf">${pcI}% confirmadas</small></span><b style="color:${I.c}">${n}</b></button>`;
   }).join("");
 
   // Calendário
